@@ -34,6 +34,7 @@ int main() {
     std::vector<int> output;
 
     comm.alltoall(send_buf(input), recv_buf(output));
+
     print_result_on_root(output, comm);
 
     MPI_Finalize();
