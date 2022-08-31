@@ -28,36 +28,18 @@
 #include "kamping/named_parameter_types.hpp"
 #include "kamping/named_parameters.hpp"
 
-namespace {
-template <typename T>
-inline bool check_equal_sizes(kamping::Communicator const& comm, T local_size) {
-    using namespace kamping::internal;
-    using namespace kamping;
-    std::vector<T> result(comm.size(), 0);
-    MPI_Gather(
-        &local_size,
-        1,
-        mpi_datatype<T>(),
-        result.data(),
-        1,
-        mpi_datatype<T>(),
-        comm.root_signed(),
-        comm.mpi_communicator()
-    );
-    return std::equal(result.begin() + 1, result.end(), result.begin());
-}
-} // anonymous namespace
-
 /// @brief Wrapper for \c MPI_Gather.
 ///
-/// This wrapper for \c MPI_Gather sends the same amount of data from each rank to a root. The following buffers are
-/// required:
+/// This wrapper for \c MPI_Gather collects the same amount of data from each rank to a root.
+///
+/// The following arguments are required:
 /// - \ref kamping::send_buf() containing the data that is sent to the root. This buffer has to be the same size at
 /// each rank. See TODO gather_v if the amounts differ. The following buffers are optional:
 /// - \ref kamping::root() specifying an alternative root. If not present, the default root of the \c Communicator
 /// is used, see root().
 /// - \ref kamping::recv_buf() containing a buffer for the output. Afterwards, at the root, this buffer will contain
 /// all data from all send buffers. At all other ranks, the buffer will have size 0.
+///
 /// @tparam Args Automatically deducted template parameters.
 /// @param args All required and any number of the optional buffers described above.
 /// @return Result type wrapping the output buffer if not specified as input parameter.
@@ -70,7 +52,7 @@ auto kamping::Communicator::gather(Args... args) const {
     auto  send_buf        = send_buf_param.get();
     using send_value_type = typename std::remove_reference_t<decltype(send_buf_param)>::value_type;
     KASSERT(
-        check_equal_sizes(*this, send_buf.size()),
+        is_same_on_all_ranks(send_buf.size()),
         "All PEs have to send the same number of elements. Use gatherv, if you want to send a different number of "
         "elements.",
         assert::light_communication
